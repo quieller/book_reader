@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Folio" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/folio_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="folio_bg">#181614</color>
+</resources>
