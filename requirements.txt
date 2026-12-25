@@ -1,0 +1,5 @@
+# Lightweight native subset (QtCore, QtGui, QtWidgets, QtSvg — no WebEngine/Addons)
+# Full `PySide6>=6.7` also works if preferred.
+PySide6-Essentials>=6.7
+PyMuPDF>=1.24,<2.0
+PyInstaller>=6.10
