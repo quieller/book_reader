@@ -1,0 +1,5 @@
+Folio.html binary
+*.wasm binary
+*.apk binary
+*.exe binary
+licenses/*.txt -whitespace

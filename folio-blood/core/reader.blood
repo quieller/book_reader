@@ -1,0 +1,193 @@
+namespace folio
+
+// The browser owns storage, locale and drawing. The reader operates on a
+// short-lived, mutable array of unsigned words. No retained host references.
+@export("folio_run")
+pub fn run(command: u32, mut words: [u32]) -> u32 {
+    match command {
+        1 => shelf(mut words)
+        2 => calendar(mut words)
+        3 => track(mut words)
+        4 => navigate(mut words)
+        5 => marks(mut words)
+        6 => dimensions(mut words)
+        _ => 0
+    }
+}
+
+// Shelf input: category, sort, then records of index, kind, title match,
+// alphabetical rank, date-added rank, last-opened rank, page, page count.
+// Output: selected indexes followed by percentages, in display order.
+priv fn earlier(words: [u32], a: u64, b: u64, order: u32) -> bool {
+    if order == 1 { return words[a + 3] < words[b + 3] }
+    if order == 2 { return words[a + 4] > words[b + 4] }
+    if order == 3 {
+        let left = words[a + 6].to_u64() * words[b + 7].to_u64()
+        let right = words[b + 6].to_u64() * words[a + 7].to_u64()
+        if left != right { return left > right }
+    }
+    if words[a + 5] != words[b + 5] { return words[a + 5] > words[b + 5] }
+    words[a + 4] > words[b + 4]
+}
+
+priv fn shelf(mut words: [u32]) -> u32 {
+    if words.len() < 2 { return 0 }
+    let category = words[0]
+    let order = words[1]
+    let rows: Vec<u64> = []
+    for i in 0..((words.len() - 2) / 8) {
+        let at = 2 + i * 8
+        if category != 0 && words[at + 1] != category { continue }
+        if words[at + 2] == 0 || words[at + 7] == 0 { continue }
+        rows.push(at)
+    }
+    rows.sort_by { a, b =>
+        if earlier(words, a, b, order) { .Less }
+        else if earlier(words, b, a, order) { .Greater }
+        else { .Equal }
+    }
+    let output: Vec<u32> = []
+    for at in rows {
+        let total = words[at + 7].to_u64()
+        let page = words[at + 6].to_u64()
+        output.push(words[at])
+        output.push(std.num.min(100, page * 100 / total).to_u32())
+    }
+    for i in 0..output.len() { words[i] = output[i] }
+    rows.len().to_u32()
+}
+
+// Calendar: metric, first visible day index, six reserved cells, then pairs
+// of milliseconds and unique pages, ascending and gap-filled through today.
+// Streaks use full history. Totals and color intensity use the chosen window.
+priv fn calendar(mut words: [u32]) -> u32 {
+    if words.len() < 10 { return 0 }
+    let metric = words[0]
+    let start = words[1].to_u64()
+    let count = (words.len() - 8) / 2
+    let current: u32 = 0
+    let best: u32 = 0
+    let days: u32 = 0
+    let seconds: u64 = 0
+    let pages: u64 = 0
+    let peak: u32 = 1
+    for i in 0..count {
+        let at = 8 + 2 * i
+        let time = words[at]
+        let unique = words[at + 1]
+        if time >= 60000 {
+            current += 1
+            best = std.num.max(best, current)
+            if i >= start { days += 1 }
+        } else if i + 1 < count {
+            current = 0
+        }
+        if i >= start {
+            seconds += time.to_u64()
+            pages += unique.to_u64()
+            let value = if metric == 0 { time } else { unique }
+            peak = std.num.max(peak, value)
+            words[at] = value
+        }
+    }
+    for i in start..count {
+        let at = 8 + 2 * i
+        let value = words[at].to_u64()
+        words[at] = ((value * 4 + peak.to_u64() - 1) / peak.to_u64()).to_u32()
+    }
+    words[0] = current
+    words[1] = best
+    words[2] = days
+    words[3] = (seconds / 60000).to_u32()
+    words[4] = pages.to_u32()
+    1
+}
+
+// Tick input: elapsed ms, time since interaction, visible/focused flag,
+// consecutive dwell ms, page previously counted today. Ignore sleep gaps.
+priv fn track(mut words: [u32]) -> u32 {
+    if words.len() < 5 { return 0 }
+    let delta = words[0]
+    if words[2] == 0 || delta > 5000 || words[1] >= 120000 {
+        words[0] = 0
+        words[3] = 0
+        return 0
+    }
+    let dwell = std.num.min(words[3], 3000) + delta
+    words[3] = std.num.min(dwell, 3000)
+    if dwell >= 3000 && words[4] == 0 { return 1 }
+    0
+}
+
+// Page, count, zoom (0 column, 1 width, 2 page, otherwise percent),
+// action, argument, optional measured percent for stepping out of fit mode.
+// Preserve the in-page position only when the page number stays the same.
+priv fn navigate(mut words: [u32]) -> u32 {
+    if words.len() < 5 || words[1] == 0 { return 0 }
+    let old = words[0]
+    let page = std.num.clamp(old, 1, words[1])
+    let measured: u32 = if words.len() > 5 { words[5] } else { 100 }
+    let basis = if words[2] <= 2 { measured } else { words[2] }
+    let zoom = std.num.clamp(basis, 40, 300)
+    match words[3] {
+        1 => { if page > 1 { page -= 1 } }
+        2 => { if page < words[1] { page += 1 } }
+        3 => { page = std.num.clamp(words[4], 1, words[1]) }
+        4 => { words[2] = std.num.max(40, zoom - 10) }
+        5 => { words[2] = std.num.min(300, zoom + 10) }
+        6 => { words[2] = if words[2] < 2 { words[2] + 1 } else { 0 } }
+        _ => {}
+    }
+    words[0] = page
+    if page == old { 1 } else { 2 }
+}
+
+// PDF points to CSS pixels at 96 dpi. Bound pathological media boxes.
+priv fn dimensions(mut words: [u32]) -> u32 {
+    if words.len() < 5 { return 0 }
+    let width = std.num.clamp(words[0].to_u64(), 1, 100000)
+    let height = std.num.clamp(words[1].to_u64(), 1, 100000)
+    let available = words[2].to_u64()
+    let vertical = words[3].to_u64()
+    let pixels = match words[4] {
+        0 => std.num.min(available, 780)
+        1 => available
+        2 => std.num.min(available, vertical * width / height)
+        _ => width * std.num.clamp(words[4].to_u64(), 40, 300) / 75
+    }
+    let actual = std.num.clamp(pixels, 1, 4400)
+    words[0] = actual.to_u32()
+    words[1] = std.num.clamp(actual * height / width, 1, 100000).to_u32()
+    words[2] = (actual * 75 / width).to_u32()
+    1
+}
+
+// Sorted bookmark pages. Return insertion point and whether it is an edit.
+priv fn marks(mut words: [u32]) -> u32 {
+    if words.len() < 2 { return 0 }
+    let target = words[0]
+    let low: u64 = 2
+    let high = words.len()
+    while low < high {
+        let mid = low + (high - low) / 2
+        if words[mid] < target { low = mid + 1 } else { high = mid }
+    }
+    words[1] = if low < words.len() && words[low] == target { 1 } else { 0 }
+    words[0] = (low - 2).to_u32()
+    1
+}
+
+test "ignore idle time and count a page once" {
+    let tick: [u32; 5] = [1000, 3000, 1, 2000, 0]
+    assert(run(3, mut tick) == 1)
+    tick[4] = 1
+    assert(run(3, mut tick) == 0)
+    tick[1] = 120000
+    assert(run(3, mut tick) == 0 && tick[0] == 0)
+}
+
+test "streak survives an unfinished day" {
+    let days: [u32; 14] = [0, 1, 0, 0, 0, 0, 0, 0, 60000, 1, 120000, 2, 100, 0]
+    assert(run(2, mut days) == 1)
+    assert(days[0] == 2 && days[2] == 1 && days[3] == 2)
+}

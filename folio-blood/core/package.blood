@@ -1,0 +1,7 @@
+Package {
+    name: "folio"
+    src: "."
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["folio_run"] }
+}

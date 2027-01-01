@@ -1,5 +1,21 @@
 # Folio
 
+## Blood edition · 1.1
+
+Read PDFs offline, resume from the last page, bookmark passages and track reading time. Choose a build below. Each device keeps its own library.
+
+| Platform | Download | Requirements |
+| --- | --- | --- |
+| Windows PC | [Folio.exe](https://github.com/quieller/book_reader/raw/refs/heads/main/folio-blood/downloads/Folio.exe) | Windows 10 or 11 x64 with WebView2. Unsigned portable build. |
+| Android | [Folio.apk](https://github.com/quieller/book_reader/raw/refs/heads/main/folio-blood/downloads/Folio.apk) | Android 8+ with a current System WebView. Debug-signed build. |
+| Browser | [Folio.html](https://github.com/quieller/book_reader/raw/refs/heads/main/folio-blood/Folio.html) | Save locally and open with Edge or Chrome. |
+
+[Source and build instructions](folio-blood/README.md) · [SHA-256 checksums](folio-blood/SHA256SUMS.txt)
+
+![Folio desktop library](folio-blood/preview.png)
+
+## Original Windows edition
+
 A lightweight native Windows desktop PDF reader for books and lecture modules, built with Python, PySide6 (`PySide6-Essentials`), PyMuPDF, and SQLite.
 
 ## Features
