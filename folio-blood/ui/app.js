@@ -7,7 +7,13 @@ const button=(id,i,title,cls='ico')=>'<button class="'+cls+'" data-do="'+id+'" t
 const tabs=(name,labels,value)=>'<div class="tabs">'+labels.map((l,i)=>'<button data-do="'+name+':'+i+'" class="'+(value===i?'chosen':'')+'">'+l+'</button>').join('')+'</div>'
 const options=(labels,v)=>labels.map((l,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+l+'</option>').join('')
 let db,wasm,pdfjs,books=[],log={},section=0,category=0,order=0,query='',span=0,metric=0,toastTimer
-let prefs=JSON.parse(localStorage.getItem('folio.preferences')||'{"light":false,"mode":0,"tone":0,"invert":true}')
+const prefs=JSON.parse(localStorage.getItem('folio.preferences')||'{"light":false,"mode":0,"tone":0}')
+// Old releases kept the library and page theme independent.
+if(prefs.tone===2){prefs.light=false;prefs.tone=0}
+delete prefs.invert
+function themeButton(){
+ return button('theme',prefs.light?'moon':'sun',prefs.light?'Turn on Night mode':'Turn on light mode')
+}
 function applyPrefs(){
  document.documentElement.classList.toggle('light',prefs.light)
  localStorage.setItem('folio.preferences',JSON.stringify(prefs))
@@ -55,13 +61,13 @@ async function thumbnail(doc,n=1,width=420){
  await page.render({canvas,viewport}).promise
  return canvas.toDataURL('image/jpeg',.9)
 }
-async function add(file,title,kind,index=-1){
+async function add(file,title,kind){
  const data=await file.arrayBuffer()
  const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('')
  if(books.some(b=>b.id===id))return false
  const doc=await loadPDF(data)
  try{
-  const b={id,title,kind,sample:index>=0,added:index>=0?10-index:Date.now(),opened:0,page:1,count:doc.numPages,ratio:0,zoom:0,marks:[],cover:await thumbnail(doc),tint:assets.samples[index]?.color||['#5f4984','#35576a','#694344','#4c655a'][books.length%4]}
+  const b={id,title,kind,added:Date.now(),opened:0,page:1,count:doc.numPages,ratio:0,zoom:0,marks:[],cover:await thumbnail(doc)}
   await changeBook(b,file)
   books.push(b)
   return true
@@ -96,9 +102,9 @@ function edit(b){
   b.title=f.get('title').trim()||b.title;b.kind=+f.get('kind')+1;await save(b);render()
  },'Save','<button type="button" class="danger" data-do="remove:'+b.id+'">Remove</button>')
 }
-function remove(list){
- modal('Remove from library?','<p>'+esc(list.length===1?list[0].title:list.length+' sample PDFs')+' and associated bookmarks will be removed. Your original files and reading history will be kept.</p>',async ()=>{
-  for(const b of list){await changeBook(b,null,true);books=books.filter(x=>x!==b)}
+function remove(b){
+ modal('Remove from library?','<p>'+esc(b.title)+' and associated bookmarks will be removed. Your original files and reading history will be kept.</p>',async ()=>{
+  await changeBook(b,null,true);books=books.filter(x=>x!==b)
   render()
  },'Remove')
 }
@@ -149,10 +155,18 @@ function sorted(filter,sort,q){
 }
 function shelf(){
  const b=sorted(0,0,'')[0]?.[0]
- return '<div class="heroGrid"><div class="card spot"><img class="scenery" alt="" src="'+scene+'">'+(b?'<img class="cover" alt="" src="'+b.cover+'"><div class="fill"><div class="row eyebrow">'+icon('book')+(b.opened?'Continue reading':b.sample?'Featured sample':'Recently added')+'</div><h2>'+esc(b.title)+'</h2><p>'+(b.opened?'Page '+b.page+' of '+b.count:(b.kind===1?'Book':'Module')+' · '+b.count+' pages')+'</p><button class="primary" data-do="read:'+b.id+'">'+(b.opened?'Resume':'Start reading')+icon('arrow')+'</button></div>':'<div><h2>Your next read</h2><p>Drop a PDF here to get started.</p><button class="primary" data-do="add">Import PDF</button></div>')+'</div>'+week()+'</div><div class="row split section"><h1>My shelf <small>'+books.length+'</small></h1>'+tabs('category',['All','Books','Modules'],category)+'<div class="row tools"><label class="field">'+icon('search')+'<input type="search" placeholder="Search titles" aria-label="Search library" id="filter" value="'+esc(query)+'"></label><select aria-label="Sort" id="order">'+options(['Recent','Title','Date added','Progress'],order)+'</select></div></div><div class="grid"></div>'+(books.some(x=>x.sample)?'<div class="row foot">Includes sample PDFs <button data-do="samples">Remove samples</button></div>':'')
+ if(!b)return '<div class="empty first"><span class="emptyMark">'+icon('book')+'</span><h1>Your shelf is empty</h1><p>Import a PDF to start reading.</p><button class="primary" data-do="add">'+icon('plus')+'Import PDF</button></div>'
+ const recent='<div class="spot"><img class="cover" alt="" src="'+b.cover+'"><div class="fill">'+
+  '<div class="row eyebrow">'+icon('book')+(b.opened?'Continue reading':'Recently added')+'</div>'+
+  '<h2>'+esc(b.title)+'</h2><p>'+(b.opened?'Page '+b.page+' of '+b.count:(b.kind===1?'Book':'Module')+' · '+b.count+' pages')+'</p>'+
+  '<button class="primary" data-do="read:'+b.id+'">'+(b.opened?'Resume':'Start reading')+icon('arrow')+'</button></div></div>'
+ return '<div class="heroGrid">'+recent+week()+'</div>'+
+  '<div class="row split section"><h1>My shelf <small>'+books.length+'</small></h1>'+tabs('category',['All','Books','Modules'],category)+
+  '<div class="row tools"><label class="field">'+icon('search')+'<input type="search" placeholder="Search titles" aria-label="Search library" id="filter" value="'+esc(query)+'"></label>'+
+  '<select aria-label="Sort" id="order">'+options(['Recent','Title','Date added','Progress'],order)+'</select></div></div><div class="grid"></div>'
 }
 function grid(){
- $('.grid').innerHTML=sorted(category,order,query).map(([b,percent])=>'<article class="tile card"><button class="poster" aria-label="Read '+esc(b.title)+'" data-do="read:'+b.id+'" style="--tint:'+b.tint+'"><img alt="" src="'+b.cover+'"></button><div class="desc"><div class="row"><button class="fill clip" data-do="read:'+b.id+'" title="'+esc(b.title)+'">'+esc(b.title)+'</button>'+button('edit:'+b.id,'more','Edit '+b.title)+'</div><small>'+(b.kind===1?'Book':'Module')+' · '+b.count+' pages'+(b.opened?' · '+percent+'%':'')+'</small><div class="track"><div style="width:'+percent+'%"></div></div></div></article>').join('')||'<div class="empty"><h2>'+(books.length?'No matches':'Your shelf is empty')+'</h2><p>'+(books.length?'Try another title or category.':'Use Import PDF or drop a file anywhere.')+'</p></div>'
+ $('.grid').innerHTML=sorted(category,order,query).map(([b,percent])=>'<article class="tile card"><button class="poster" aria-label="Read '+esc(b.title)+'" data-do="read:'+b.id+'"><img alt="" src="'+b.cover+'"></button><div class="desc"><div class="row"><button class="fill clip" data-do="read:'+b.id+'" title="'+esc(b.title)+'">'+esc(b.title)+'</button>'+button('edit:'+b.id,'more','Edit '+b.title)+'</div><small>'+(b.kind===1?'Book':'Module')+' · '+b.count+' pages'+(b.opened?' · '+percent+'%':'')+'</small><div class="track"><div style="width:'+percent+'%"></div></div></div></article>').join('')||'<div class="empty"><h2>'+(books.length?'No matches':'Your shelf is empty')+'</h2><p>'+(books.length?'Try another title or category.':'Use Import PDF or drop a file anywhere.')+'</p></div>'
  if(document.activeElement!==$('#filter'))enter($('.grid'),true)
 }
 function notes(){
@@ -161,8 +175,8 @@ function notes(){
 function render(){
  const labels=['Library','Reading log','Bookmarks']
  document.title='Folio • '+labels[section]
- home.innerHTML='<header><div class="row"><button class="brand" data-do="nav:0">'+logo+'Folio</button><nav class="fill">'+labels.map((l,i)=>'<button aria-label="'+l+'" data-do="nav:'+i+'" class="'+(section===i?'active':'')+'">'+icon(['library','stats','bookmark'][i])+l+'</button>').join('')+'</nav>'+button('theme',prefs.light?'moon':'sun','Toggle theme')+'<button class="primary" aria-label="Import PDF" data-do="add">'+icon('plus')+'Import PDF</button></div></header><main><div '+(section===0?'hidden':'')+' class="row welcome split"><h1>'+labels[section]+'</h1><p>'+new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+'</p></div>'+(section===0?shelf():section===1?statistics():notes())+'</main>'
- if(section===0){
+ home.innerHTML='<header><div class="row"><button class="brand" data-do="nav:0">'+logo+'Folio</button><nav class="fill">'+labels.map((l,i)=>'<button aria-label="'+l+'" data-do="nav:'+i+'" class="'+(section===i?'active':'')+'">'+icon(['library','stats','bookmark'][i])+l+'</button>').join('')+'</nav>'+themeButton()+'<button class="primary" aria-label="Import PDF" data-do="add">'+icon('plus')+'Import PDF</button></div></header><main><div '+(section===0?'hidden':'')+' class="row welcome split"><h1>'+labels[section]+'</h1><p>'+new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+'</p></div>'+(section===0?shelf():section===1?statistics():notes())+'</main>'
+ if(section===0&&books.length){
   grid()
   $('#filter').oninput=e=>{query=e.target.value;grid()}
   $('#order').onchange=e=>{order=+e.target.value;grid()}
@@ -181,10 +195,9 @@ async function start(){
  })
  books=await store('books','getAll')
  for(const day of await store('log','getAll'))log[day.date]=day
- if(!await store('settings','get','seeded')){
-  for(const [i,s] of assets.samples.entries())await add(new Blob([bytes(s.data)],{type:'application/pdf'}),s.title,s.kind,i)
-  await store('settings','put',true,'seeded')
- }
+ // Only prior built-ins carry this flag. A user import with the same title stays.
+ for(const b of books)if(b.sample===true)await changeBook(b,null,true)
+ books=books.filter(b=>b.sample!==true)
  render()
  $('#picker').onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)choose(files)}
  document.addEventListener('dragover',e=>{e.preventDefault();if(!current&&e.dataTransfer.types.includes('Files'))$('#drop').hidden=false})
@@ -195,7 +208,10 @@ async function start(){
   if(!action)return
   const [op,arg,n]=action.split(':'),b=books.find(x=>x.id===arg)
   switch(op){
-   case 'theme':prefs.light=!prefs.light;applyPrefs();break
+   case 'theme':
+    prefs.light=!prefs.light;applyPrefs()
+    if(current){refreshPageTheme();return}
+    break
    case 'nav':{const old=section;section=+arg;render();window.scrollTo(0,0);if(old!==section)enter($('main'),false);return}
    case 'category':{
     category=+arg;document.querySelectorAll('.section .tabs button').forEach((el,i)=>el.classList.toggle('chosen',i===category));grid();return
@@ -204,8 +220,7 @@ async function start(){
    case 'metric':metric=+arg;break
    case 'add':return $('#picker').click()
    case 'edit':return edit(b)
-   case 'remove':return remove([b])
-   case 'samples':return remove(books.filter(x=>x.sample))
+   case 'remove':return remove(b)
    case 'cancel':return dlg.close()
    case 'read':return openBook(b,+n)
    default:return readerAction(op,arg)

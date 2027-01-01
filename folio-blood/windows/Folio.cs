@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Folio")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 static class Program {
     internal static byte[] Resource(string name) {
@@ -90,11 +90,11 @@ sealed class Shelf : Form {
             web.DocumentTitleChanged += (s,a) => Text = web.DocumentTitle;
             web.Navigate(Home);
             if (checking) {
-                await WaitFor("document.querySelectorAll('.poster').length === 5");
-                await web.ExecuteScriptAsync("document.querySelector('.spot button').click()");
-                await WaitFor("!!document.querySelector('#p1 canvas')");
-                await web.ExecuteScriptAsync("document.querySelector('[data-do=\"page:2\"]').click()");
-                await WaitFor("document.querySelector('#pageNum').value==='2' && !!document.querySelector('#p2 .textLayer span')");
+                await WaitFor("!!document.querySelector('.first button') && !document.querySelector('.poster')");
+                await web.ExecuteScriptAsync("document.querySelector('header button[title]').click()");
+                await WaitFor("document.documentElement.classList.contains('light')");
+                await web.ExecuteScriptAsync("document.querySelector('header button[title]').click()");
+                await WaitFor("!document.documentElement.classList.contains('light')");
                 Status = 0;
                 Close();
             }

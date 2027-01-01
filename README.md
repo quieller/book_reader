@@ -1,8 +1,8 @@
 # Folio
 
-## Blood edition · 1.1
+## Blood edition · 1.2
 
-Read PDFs offline, resume from the last page, bookmark passages and track reading time. Choose a build below. Each device keeps its own library.
+Read PDFs offline, resume from the last page, bookmark passages and track reading time. Choose a build below. Each device keeps its own library. New shelves start empty. Select the moon in the library or reader for black PDF pages and softer text.
 
 | Platform | Download | Requirements |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Read PDFs offline, resume from the last page, bookmark passages and track readin
 
 [Source and build instructions](folio-blood/README.md) · [SHA-256 checksums](folio-blood/SHA256SUMS.txt)
 
-![Folio desktop library](folio-blood/preview.png)
+![Folio reading in Night mode](folio-blood/preview.png)
 
 ## Original Windows edition
 

@@ -30,8 +30,8 @@ async function openBook(b,n){
   b.opened=Date.now()
   await save(b)
   document.title=b.title+' • Folio';home.hidden=true;reader.hidden=false;enter(reader,true)
-  reader.innerHTML='<div id="bar" class="row">'+button('exit','back','Back to library (Esc)')+button('panel','panel','Contents and bookmarks')+'<h3 class="fill clip">'+esc(b.title)+'</h3>'+button('switch','library','Switch PDF (Ctrl+K)')+button('find','search','Find (Ctrl+F)')+button('bookmark','bookmark','Bookmark (B)')+button('settings','settings','Reading settings')+'</div><div id="stage"><aside id="drawer" hidden></aside><div tabindex="0" id="pages"></div></div><div id="pager" class="row">'+button('page:1','back','Previous page','')+'<input aria-label="Page number" id="pageNum" inputmode="numeric"><span class="dim">/ '+b.count+'</span>'+button('page:2','next','Next page','')+'<span class="divider"></span>'+button('page:4','minus','Zoom out','')+'<small id="zoom"></small>'+button('page:5','plus','Zoom in','')+button('page:6','fit','Cycle column, width and page (F)','')+'</div>'
-  scroller=$('#pages')
+  reader.innerHTML='<div id="bar" class="row">'+button('exit','back','Back to library (Esc)')+button('panel','panel','Contents and bookmarks')+'<h3 class="fill clip">'+esc(b.title)+'</h3>'+button('switch','library','Switch PDF (Ctrl+K)')+button('find','search','Find (Ctrl+F)')+button('bookmark','bookmark','Bookmark (B)')+themeButton()+button('settings','settings','Reading settings')+'</div><div id="stage"><aside id="drawer" hidden></aside><div tabindex="0" id="pages"></div></div><div id="pager" class="row">'+button('page:1','back','Previous page','')+'<input aria-label="Page number" id="pageNum" inputmode="numeric"><span class="dim">/ '+b.count+'</span>'+button('page:2','next','Next page','')+'<span class="divider"></span>'+button('page:4','minus','Zoom out','')+'<small id="zoom"></small>'+button('page:5','plus','Zoom in','')+button('page:6','fit','Cycle column, width and page (F)','')+'</div>'
+  scroller=$('#pages');refreshPageTheme()
   scroller.onscroll=onScroll
   scroller.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();navigate(e.deltaY>0?4:5)}},{passive:false})
   $('#pageNum').onchange=e=>navigate(3,Number.parseInt(e.target.value,10)||b.page)
@@ -104,7 +104,6 @@ async function layout(){
  for(const el of scroller.children)if(el.token)clearSheet(el)
  const p=await doc.getPage(current.page)
  if(version!==draw)return
- scroller.className=['paper','white','night'][prefs.tone]+(prefs.invert?' invert':'')
  const base=p.getViewport({scale:1}),fit=Math.max(120,scroller.clientWidth-40)
  const [,width,height,percent]=call(6,[Math.round(base.width),Math.round(base.height),fit,Math.max(100,scroller.clientHeight-40),current.zoom])
  measured=percent
@@ -145,9 +144,18 @@ function mark(){
  modal('Bookmark page '+b.page,'Note<textarea name="note" rows="5" placeholder="Optional note">'+esc(exists?b.marks[i].note:'')+'</textarea>',f=>update(f.get('note').trim()),'Save',exists?'<button class="danger" type="button" id="deleteMark">Remove</button>':'')
  if(exists)$('#deleteMark').onclick=()=>{dlg.close();update(null)}
 }
+function refreshPageTheme(){
+ scroller.className=prefs.light?['paper','white'][prefs.tone]:'night'
+ $('#bar [data-do=theme]').outerHTML=themeButton()
+}
 function settings(){
- modal('Reading settings','Layout<select name="mode">'+options(['Continuous scroll','Single page'],prefs.mode)+'</select>Background<select name="tone">'+options(['Paper','White','Night'],prefs.tone)+'</select><label class="row" style="margin-bottom:22px"><input style="width:auto" type="checkbox" name="invert" '+(prefs.invert?'checked':'')+'>Invert pages in Night mode</label>',f=>{
-  prefs.mode=+f.get('mode');prefs.tone=+f.get('tone');prefs.invert=f.has('invert');applyPrefs();layout()
+ const tone=prefs.light?prefs.tone:2
+ modal('Reading settings','Layout<select name="mode">'+options(['Continuous scroll','Single page'],prefs.mode)+'</select>Page theme<select name="tone">'+options(['Paper','White','Night'],tone)+'</select>',f=>{
+  const next=+f.get('tone'),reflow=prefs.mode!==+f.get('mode')
+  prefs.mode=+f.get('mode');prefs.light=next!==2
+  if(prefs.light)prefs.tone=next
+  applyPrefs();refreshPageTheme()
+  if(reflow)layout()
  },'Apply')
 }
 function side(title,content){

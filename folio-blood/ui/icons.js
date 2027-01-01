@@ -21,19 +21,3 @@ const paths={
 }
 const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path '+(n==='more'?'stroke-width="3.6" ':'')+'d="'+paths[n]+'"/></svg>'
 const logo='<svg viewBox="0 0 36 36" aria-hidden="true" style="stroke:none"><path fill="currentColor" d="M2 7L15 11V32L2 27ZM18 11L32 6V26L18 32Z"/><path fill="var(--bg)" d="M24 8l5-2v13l-2-2-3 4z"/></svg>'
-function landscape(){
- let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#123536"/><stop offset=".62" stop-color="#658581"/><stop offset="1" stop-color="#f8bb77"/></linearGradient><linearGradient id="h"><stop stop-color="#122f30"/><stop offset=".45" stop-color="#122f30" stop-opacity=".95"/><stop offset="1" stop-color="#122f30" stop-opacity="0"/></linearGradient></defs><path fill="url(#sky)" d="M0 0h720v260H0z"/>'
- for(let i=0;i<152;i++)s+='<circle fill="#fff" opacity=".68" cx="'+(i*197%720)+'" cy="'+(i*i*67%170)+'" r="'+(i%6?.7:1.3)+'"/>'
- for(let r of [62,48,32])s+='<circle cx="601" cy="85" r="'+r+'" fill="#ffda98" opacity="'+(r===32?.95:.1)+'"/>'
- ;['7d9890','47746d','28514c','193d3d','0c2326'].forEach((c,i)=>{
-  let p='M0 260 '
-  for(let x=0;x<=720;x+=3){
-   const y=Math.round(147+i*23+23*Math.sin(x/51+i)+10*Math.cos(x/22-i)+2*Math.sin(x/3)-Math.max(0,x-630)*.48)
-   p+='L'+x+' '+y
-   if(i>1&&x>370){let a=Math.round((2+Math.cos(x*47))*((x/720)**6)*14);p+='l2 -'+a+' 3 '+a}
-  }
-  s+='<path d="'+p+'V260Z" fill="#'+c+'"/>'
- })
- return 'data:image/svg+xml,'+encodeURIComponent(s+'<path fill="url(#h)" d="M0 0h720v260H0z"/></svg>')
-}
-const scene=landscape()
